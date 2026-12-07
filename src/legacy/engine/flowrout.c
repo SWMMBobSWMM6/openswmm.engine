@@ -73,6 +73,8 @@ static void validateTreeLayout(void);
 static void validateGeneralLayout(void);
 static void updateStorageState(int i, int j, int links[], double dt);
 static double getStorageOutflow(int node, int j, int links[], double dt);
+static double getStorageResidual(int i, int j, int links[], double dt, double vFixed, double d);
+static void solveStorageBalance(int i, int j, int links[], double dt, double vFixed);
 static double getLinkInflow(int link, double dt);
 static void setNewNodeState(int node, double dt);
 static void setNewLinkState(int link);
@@ -582,8 +584,87 @@ void updateStorageState(int i, int j, int links[], double dt) {
         iter++;
     }
 
+    // --- if the iteration did not converge (it oscillates when the outflow changes fast with
+    //     depth over a small plan area), the volume above used the outflow at the depth before
+    //     the last pass while the outlet links will take the outflow at the final depth, so
+    //     solve the flow balance for depth instead
+    if (!stopped)
+        solveStorageBalance(i, j, links, dt, vFixed);
+
     // --- mark node as being updated
     Node[i].updated = TRUE;
+}
+
+/**
+ * @brief Residual of a storage node's flow balance at a trial depth.
+ *
+ * Sets the node's new depth and volume to the trial values, so the outlet links see them.
+ *
+ * @param i Storage node index.
+ * @param j Index into links[] of the node's first outlet link.
+ * @param links Sorted link indexes.
+ * @param dt Time step (sec).
+ * @param vFixed Terms of the flow balance that do not depend on the new depth (ft3).
+ * @param d Trial depth (ft).
+ * @return v(d) + 0.5 * outflow(d) * dt - vFixed (ft3).
+ */
+double getStorageResidual(int i, int j, int links[], double dt, double vFixed, double d) {
+    Node[i].newDepth = d;
+    Node[i].newVolume = node_getVolume(i, d);
+    return Node[i].newVolume + 0.5 * getStorageOutflow(i, j, links, dt) * dt - vFixed;
+}
+
+/**
+ * @brief Solves a storage node's flow balance v(d) + 0.5 * outflow(d) * dt = vFixed for depth
+ *        by bisection, when updateStorageState()'s fixed-point iteration has not converged.
+ *
+ * The new volume is computed with the outflow at the depth the outlet links will see, so no
+ * water is created or lost between the node and its outlets. The iteration's result is kept
+ * when the solution is not inside the node (empty or overflowing) or when no consistent depth
+ * exists (a step in an outflow curve, such as a TYPE1 pump's, straddles the solution).
+ *
+ * @param i Storage node index.
+ * @param j Index into links[] of the node's first outlet link.
+ * @param links Sorted link indexes.
+ * @param dt Time step (sec).
+ * @param vFixed Terms of the flow balance that do not depend on the new depth (ft3).
+ */
+void solveStorageBalance(int i, int j, int links[], double dt, double vFixed) {
+    double lo = 0.0;
+    double hi = Node[i].fullDepth;
+    double d, v2;
+    double depth0 = Node[i].newDepth;
+    double volume0 = Node[i].newVolume;
+    int k;
+
+    // --- keep the iteration's result unless the solution lies inside the node
+    if (getStorageResidual(i, j, links, dt, vFixed, lo) >= 0.0 ||
+        getStorageResidual(i, j, links, dt, vFixed, hi) <= 0.0) {
+        Node[i].newDepth = depth0;
+        Node[i].newVolume = volume0;
+        return;
+    }
+
+    // --- bisect on depth
+    for (k = 0; k < 60 && hi - lo > 1.0e-6; k++) {
+        d = 0.5 * (lo + hi);
+        if (getStorageResidual(i, j, links, dt, vFixed, d) > 0.0)
+            hi = d;
+        else
+            lo = d;
+    }
+    d = 0.5 * (lo + hi);
+    getStorageResidual(i, j, links, dt, vFixed, d);
+
+    // --- the new volume uses the outflow at depth d, which the outlet links will take
+    v2 = vFixed - 0.5 * getStorageOutflow(i, j, links, dt) * dt;
+    if (fabs(v2 - Node[i].newVolume) > 1.0e-6 * MAX(1.0, fabs(vFixed))) {
+        Node[i].newDepth = depth0;
+        Node[i].newVolume = volume0;
+        return;
+    }
+    Node[i].newVolume = v2;
+    Node[i].overflow = 0.0;
 }
 
 //=============================================================================

@@ -1,0 +1,35 @@
+[TITLE]
+KINWAVE, one storage unit with a 43.56 ft2 plan area below 9.9 ft draining by one 4 ft pipe; inflow held at 150 cfs for two hours
+;;F4: one storage unit of 43.56 ft2 up to 9.9 ft (the shape of user2's storage unit TW06010) draining by one 4 ft pipe, 150 cfs for two hours. Stock 5.2.4 KINWAVE loses 17.35% of the water.
+
+[OPTIONS]
+FLOW_UNITS CFS
+FLOW_ROUTING KINWAVE
+START_DATE 01/01/2002
+START_TIME 00:00:00
+REPORT_START_DATE 01/01/2002
+REPORT_START_TIME 00:00:00
+END_DATE 01/01/2002
+END_TIME 12:00:00
+REPORT_STEP 00:05:00
+ROUTING_STEP 0:00:05
+[STORAGE]
+S1 988.0 99.0 0.0 TABULAR SC 0 0
+[OUTFALLS]
+O1 940 FREE
+[CONDUITS]
+C1 S1 O1 1812.0 0.013 0.0 0.0 0.0 0
+[XSECTIONS]
+C1 CIRCULAR 4.0 0 0 0 1
+[CURVES]
+SC STORAGE 0.0 43.56
+SC 9.9 43.56
+SC 10.0 4356.0
+SC 15.0 21780.0
+[TIMESERIES]
+TS 0:00 0
+TS 1:00 150
+TS 3:00 150
+TS 4:00 0
+[INFLOWS]
+S1 FLOW TS FLOW 1.0 1.0
