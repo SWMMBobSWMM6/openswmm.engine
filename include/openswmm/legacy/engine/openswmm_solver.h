@@ -844,6 +844,47 @@ int EXPORT_OPENSWMMCORE_SOLVER_API swmm_run(const char* inputFile, const char* r
                                             const char* outputFile);
 
 /**
+ * @brief Sets the KW/SF extension's split and loop modes (kwmod.c).
+ *
+ * Under KINWAVE and STEADY routing, splitMode 0 keeps stock behaviour (ERROR 133 for a junction
+ * with more than one outlet), 1 allocates a junction's outflow by one common level (HEAD), 2 in
+ * proportion to outlet capacity (CAPACITY), 3 in proportion to last step's inlet area (AREA).
+ * loopMode 0 keeps stock behaviour (ERROR 131 for a directed loop), 1 iterates each step. Dynamic
+ * wave is never affected. A value set before swmm_open is the default for the run and the input
+ * file's KW_SPLIT and KW_LOOPS options override it; a call after swmm_open and before swmm_start
+ * overrides the file.
+ *
+ * @param[in] splitMode 0 stock, 1 HEAD, 2 CAPACITY, 3 AREA (other values mean 0).
+ * @param[in] loopMode 0 stock, 1 iterate directed loops.
+ * @return 0.
+ */
+int EXPORT_OPENSWMMCORE_SOLVER_API swmm_setKwOptions(int splitMode, int loopMode);
+
+/**
+ * @brief Sets whether KW/SF routing reverses adverse conduits as dynamic wave does (kwmod.c).
+ *
+ * 0 keeps stock behaviour (ERROR 115 for an adverse conduit under KINWAVE or STEADY); 1 reverses
+ * every adverse conduit, so its flow is reported negative in the drawn direction. Same precedence
+ * as swmm_setKwOptions, with the KW_REVERSE option.
+ *
+ * @param[in] reverseMode 0 stock, 1 reverse adverse conduits.
+ * @return 0.
+ */
+int EXPORT_OPENSWMMCORE_SOLVER_API swmm_setKwReverse(int reverseMode);
+
+/**
+ * @brief Returns the KW/SF extension's statistics for the last run (valid after swmm_end).
+ *
+ * v[0] split junctions, v[1] loop-closing links, v[2] allocations, v[3] largest allocation
+ * imbalance (cfs), v[4] steps iterated, v[5] mean sweeps, v[6] most sweeps, v[7] steps at the
+ * sweep cap, v[8] largest loop residual (cfs), v[9] mean HEAD bisection iterations.
+ *
+ * @param[out] v Array of at least 10 doubles.
+ * @return 0.
+ */
+int EXPORT_OPENSWMMCORE_SOLVER_API swmm_getKwStats(double* v);
+
+/**
  * @brief Run the global legacy engine and report synchronous step progress.
  *
  * Uses the same lifecycle and scratch-report behavior as swmm_run. Progress is

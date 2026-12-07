@@ -121,6 +121,10 @@ int routing_open() {
             report_writeErrorMsg(ERR_MEMORY, "");
             return ErrorCode;
         }
+        if (RouteModel != DW)
+            kwmod_reverseAdverse(); // KW/SF extension, opt-in
+        if (ErrorCode)
+            return ErrorCode;
         toposort_sortLinks(SortedLinks);
         if (ErrorCode)
             return ErrorCode;

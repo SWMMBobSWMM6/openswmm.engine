@@ -45,6 +45,8 @@
 
 #include <stdlib.h>
 #include <math.h>
+#include <string.h>
+#include <stdio.h>
 #include "headers.h"
 
 //-----------------------------------------------------------------------------
@@ -78,6 +80,8 @@ static void setNewNodeState(int node, double dt);
 static void setNewLinkState(int link);
 static void updateNodeDepth(int node, double y);
 static int steadyflow_execute(int link, double* qin, double* qout, double tStep);
+static int kwLoopExecute(int links[], int routingModel, double tStep);
+static void kwListIDs(int what);
 
 //=============================================================================
 
@@ -102,8 +106,46 @@ void flowrout_init(int routingModel) {
     }
 
     // --- validate network layout for kinematic wave routing
-    else
+    else {
         validateTreeLayout();
+        // --- KW/SF extension: list what it split, iterates or reversed
+        if (!ErrorCode && (KwSplitNodeCount > 0 || KwBackEdgeCount > 0 || KwReversedCount > 0)) {
+            char line[200];
+            int j, nMulti = 0;
+            static const char* modes[] = {"STOCK", "HEAD", "CAPACITY", "AREA"};
+            for (j = 0; j < Nobjects[NODE]; j++)
+                if (kwmod_isSplitNode(j) && Node[j].degree > 1)
+                    nMulti++;
+            report_writeLine("");
+            report_writeLine("*******************************************");
+            report_writeLine("KW/SF extension v1.2 (modified engine, kwmod.c)");
+            report_writeLine("*******************************************");
+            snprintf(line, sizeof(line), "Multi-outlet junctions ... %d  (allocation %s)", nMulti,
+                     modes[KwSplitMode & 3]);
+            report_writeLine(line);
+            kwListIDs(1);
+            if (KwRegNodeCount > 0) {
+                snprintf(line, sizeof(line),
+                         "Junctions with weir, orifice or outlet links ... %d  "
+                         "(common level, SWMM5 regulator equations, every split mode)",
+                         KwRegNodeCount);
+                report_writeLine(line);
+                kwListIDs(3);
+            }
+            snprintf(line, sizeof(line), "Loop-closing links ....... %d  (%s)", KwBackEdgeCount,
+                     KwBackEdgeCount ? "iterated each step" : "none");
+            report_writeLine(line);
+            kwListIDs(2);
+            if (KwReversedCount > 0) {
+                snprintf(line, sizeof(line),
+                         "Adverse conduits reversed ... %d  "
+                         "(as dynamic wave reverses them; flows reported in the drawn direction)",
+                         KwReversedCount);
+                report_writeLine(line);
+                kwListIDs(4);
+            }
+        }
+    }
 
     // --- initialize node & link volumes
     initNodes();
@@ -120,6 +162,62 @@ void flowrout_init(int routingModel) {
 void flowrout_close(int routingModel) {
     if (routingModel == DW)
         dynwave_close();
+    else {
+        if (KwBackEdgeCount > 0 && !ErrorCode) {
+            double v[10];
+            char line[200];
+            kwmod_getStats(v);
+            report_writeLine("");
+            snprintf(line, sizeof(line),
+                     "Loop iteration: %.0f steps, mean %.2f sweeps, max %.0f, %.0f steps at the "
+                     "%d-sweep cap, max residual %.4g %s",
+                     v[4], v[5], v[6], v[7], 60, v[8] * UCF(FLOW), FlowUnitWords[FlowUnits]);
+            report_writeLine(line);
+        }
+        kwmod_close();
+    }
+}
+
+/**
+ * @brief KW/SF extension: writes the IDs of multi-outlet split junctions (what = 1), loop-closing
+ *        links (2), junctions with regulator outlets (3) or reversed conduits (4).
+ * @param what Which list to write.
+ */
+static void kwListIDs(int what) {
+    char line[120];
+    int j, len = 0;
+    line[0] = 0;
+    if (what == 1 || what == 3) {
+        for (j = 0; j < Nobjects[NODE]; j++) {
+            if (!kwmod_isSplitNode(j))
+                continue;
+            if (what == 1 && Node[j].degree <= 1)
+                continue;
+            if (what == 3 && !kwmod_isRegNode(j))
+                continue;
+            if (len + (int)strlen(Node[j].ID) + 3 > 100) {
+                report_writeLine(line);
+                len = 0;
+                line[0] = 0;
+            }
+            len += snprintf(line + len, sizeof(line) - len, "  %s", Node[j].ID);
+        }
+    } else {
+        for (j = 0; j < Nobjects[LINK]; j++) {
+            if (what == 2 && !(KwBackEdge && KwBackEdge[j]))
+                continue;
+            if (what == 4 && !kwmod_isReversed(j))
+                continue;
+            if (len + (int)strlen(Link[j].ID) + 3 > 100) {
+                report_writeLine(line);
+                len = 0;
+                line[0] = 0;
+            }
+            len += snprintf(line + len, sizeof(line) - len, "  %s", Link[j].ID);
+        }
+    }
+    if (len > 0)
+        report_writeLine(line);
 }
 
 /*!
@@ -172,7 +270,12 @@ int flowrout_execute(int links[], int routingModel, double tStep) {
         return dynwave_execute(tStep);
     }
 
+    // --- KW/SF extension: directed loops present, iterate the sweep to a fixed point
+    if (KwBackEdgeCount > 0 && KwBackEdge)
+        return kwLoopExecute(links, routingModel, tStep);
+
     // --- otherwise examine each link, moving from upstream to downstream
+    KwStamp++;
     steps = 0.0;
     for (i = 0; i < Nobjects[LINK]; i++) {
         // --- see if upstream node is a storage unit whose state needs updating
@@ -236,10 +339,15 @@ void validateTreeLayout() {
         case STORAGE:
             break;
 
-        // --- all other nodes allowed only one outlet link
+        // --- all other nodes allowed only one outlet link, unless the KW/SF extension
+        //     can allocate among conduit, weir, orifice and outlet links (a junction
+        //     with a single weir, orifice or outlet is allocated the same way)
         default:
-            if (Node[j].degree > 1) {
-                report_writeErrorMsg(ERR_MULTI_OUTLET, Node[j].ID);
+            if (Node[j].degree > 1 || (Node[j].degree == 1 && kwmod_hasRegulatorOutlet(j))) {
+                if (kwmod_canSplit(j))
+                    kwmod_markSplitNode(j);
+                else if (Node[j].degree > 1)
+                    report_writeErrorMsg(ERR_MULTI_OUTLET, Node[j].ID);
             }
         }
     }
@@ -254,11 +362,12 @@ void validateTreeLayout() {
             }
             break;
 
-        // --- regulator links must be outlets of storage nodes
+        // --- regulator links must be outlets of storage nodes, unless the KW/SF
+        //     extension allocates the junction they leave
         case ORIFICE:
         case WEIR:
         case OUTLET:
-            if (Node[Link[j].node1].type != STORAGE) {
+            if (Node[Link[j].node1].type != STORAGE && !kwmod_isSplitNode(Link[j].node1)) {
                 report_writeErrorMsg(ERR_REGULATOR, Link[j].ID);
             }
         }
@@ -509,6 +618,8 @@ double getLinkInflow(int j, double dt) {
     double q;
     if (Link[j].type == CONDUIT || Link[j].type == PUMP || Node[n1].type == STORAGE)
         q = link_getInflow(j);
+    else if (kwmod_isSplitNode(n1))
+        q = kwmod_getOutflow(n1, j); // KW/SF extension
     else
         q = 0.0;
     return node_getMaxOutflow(n1, q, dt);
@@ -775,3 +886,152 @@ int steadyflow_execute(int j, double* qin, double* qout, double tStep) {
 }
 
 //=============================================================================
+
+//=============================================================================
+//  KW/SF loop extension: fixed-point iteration over the sorted sweep
+//=============================================================================
+#ifndef KW_MAXSWEEP
+#define KW_MAXSWEEP 60
+#endif
+
+int kwLoopExecute(int links[], int routingModel, double tStep)
+//
+//  Routes one time step when some links close a directed cycle. Each back-edge
+//  link's outflow is guessed (last step's flow), added to its downstream node
+//  before the sweep, and replaced by the routed value after it. The sweep is
+//  repeated from the same starting state until the guesses stop changing.
+//  Any final residual is booked to the receiving node's inflow, so continuity
+//  is exact whether or not the iteration converged.
+//
+{
+    int i, j, n1, sweep, nN = Nobjects[NODE], nL = Nobjects[LINK];
+    int converged = 0;
+    double qin, qout, steps = 0.0, res = 0.0, scale;
+    static double *sIn = NULL, *sOut = NULL, *sOver = NULL, *sVol = NULL, *sDep = NULL,
+                  *sNewFlow = NULL, *guess = NULL, *routed = NULL;
+    static char* sUpd = NULL;
+    static TConduit* sCond = NULL;
+    static int sizeN = -1, sizeL = -1, sizeC = -1;
+
+    if (sizeN != nN || sizeL != nL || sizeC != Nlinks[CONDUIT]) {
+        FREE(sIn);
+        FREE(sOut);
+        FREE(sOver);
+        FREE(sVol);
+        FREE(sDep);
+        FREE(sUpd);
+        FREE(sNewFlow);
+        FREE(guess);
+        FREE(routed);
+        FREE(sCond);
+        sIn = (double*)calloc(nN, sizeof(double));
+        sOut = (double*)calloc(nN, sizeof(double));
+        sOver = (double*)calloc(nN, sizeof(double));
+        sVol = (double*)calloc(nN, sizeof(double));
+        sDep = (double*)calloc(nN, sizeof(double));
+        sUpd = (char*)calloc(nN, sizeof(char));
+        sNewFlow = (double*)calloc(nL, sizeof(double));
+        guess = (double*)calloc(nL, sizeof(double));
+        routed = (double*)calloc(nL, sizeof(double));
+        sCond = (TConduit*)calloc(Nlinks[CONDUIT] + 1, sizeof(TConduit));
+        sizeN = nN;
+        sizeL = nL;
+        sizeC = Nlinks[CONDUIT];
+        if (!sIn || !sOut || !sOver || !sVol || !sDep || !sUpd || !sNewFlow || !guess || !routed ||
+            !sCond) {
+            report_writeErrorMsg(ERR_MEMORY, "");
+            return 0;
+        }
+    }
+
+    // --- snapshot the state a sweep can change
+    for (j = 0; j < nN; j++) {
+        sIn[j] = Node[j].inflow;
+        sOut[j] = Node[j].outflow;
+        sOver[j] = Node[j].overflow;
+        sVol[j] = Node[j].newVolume;
+        sDep[j] = Node[j].newDepth;
+        sUpd[j] = Node[j].updated;
+    }
+    for (j = 0; j < nL; j++) {
+        sNewFlow[j] = Link[j].newFlow;
+        guess[j] = KwBackEdge[j] ? MAX(Link[j].newFlow, 0.0) : 0.0;
+    }
+    if (Nlinks[CONDUIT] > 0)
+        memcpy(sCond, Conduit, Nlinks[CONDUIT] * sizeof(TConduit));
+
+    for (sweep = 1; sweep <= KW_MAXSWEEP; sweep++) {
+        if (sweep > 1) {
+            for (j = 0; j < nN; j++) {
+                Node[j].inflow = sIn[j];
+                Node[j].outflow = sOut[j];
+                Node[j].overflow = sOver[j];
+                Node[j].newVolume = sVol[j];
+                Node[j].newDepth = sDep[j];
+                Node[j].updated = sUpd[j];
+            }
+            for (j = 0; j < nL; j++)
+                Link[j].newFlow = sNewFlow[j];
+            if (Nlinks[CONDUIT] > 0)
+                memcpy(Conduit, sCond, Nlinks[CONDUIT] * sizeof(TConduit));
+        }
+        KwStamp++;
+        for (j = 0; j < nL; j++)
+            if (KwBackEdge[j])
+                Node[Link[j].node2].inflow += guess[j];
+
+        steps = 0.0;
+        for (i = 0; i < nL; i++) {
+            j = links[i];
+            n1 = Link[j].node1;
+            if (Node[n1].type == STORAGE)
+                updateStorageState(n1, i, links, tStep);
+            qin = getLinkInflow(j, tStep);
+            if (routingModel == SF)
+                steps += steadyflow_execute(j, &qin, &qout, tStep);
+            else
+                steps += kinwave_execute(j, &qin, &qout, tStep);
+            Link[j].newFlow = qout;
+            Node[Link[j].node1].outflow += qin;
+            if (KwBackEdge[j])
+                routed[j] = qout;
+            else
+                Node[Link[j].node2].inflow += qout;
+        }
+
+        // --- compare guesses with routed back-edge flows
+        res = 0.0;
+        scale = FLOW_TOL;
+        for (j = 0; j < nL; j++) {
+            if (!KwBackEdge[j])
+                continue;
+            res = MAX(res, fabs(routed[j] - guess[j]));
+            scale = MAX(scale, fabs(routed[j]));
+        }
+        if (res <= FLOW_TOL + 1.0e-6 * scale) {
+            converged = 1;
+            break;
+        }
+        if (sweep == KW_MAXSWEEP)
+            break;
+        for (j = 0; j < nL; j++) {
+            if (!KwBackEdge[j])
+                continue;
+            guess[j] = (sweep < 20) ? routed[j] : 0.5 * (guess[j] + routed[j]);
+        }
+    }
+
+    // --- book any remaining residual so node continuity stays exact
+    for (j = 0; j < nL; j++)
+        if (KwBackEdge[j])
+            Node[Link[j].node2].inflow += routed[j] - guess[j];
+
+    kwmod_noteLoopStep(sweep > KW_MAXSWEEP ? KW_MAXSWEEP : sweep, res, converged);
+    if (nL > 0)
+        steps /= nL;
+    for (j = 0; j < nN; j++)
+        setNewNodeState(j, tStep);
+    for (j = 0; j < nL; j++)
+        setNewLinkState(j);
+    return (int)(steps + 0.5);
+}

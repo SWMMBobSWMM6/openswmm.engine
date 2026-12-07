@@ -175,6 +175,9 @@ if(OPENSWMM_BUILD_UNIT_TESTS)
     add_test(NAME test_legacy_solver_slot_rapid_fill
         COMMAND $<TARGET_FILE:test_solver_slot_rapid_fill>
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/unit/legacy/engine/data)
+    add_test(NAME test_legacy_solver_kw_extension
+        COMMAND $<TARGET_FILE:test_solver_kw_extension>
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/unit/legacy/engine/data)
     add_test(NAME test_legacy_solver_inlet_backflow_ratio
         COMMAND $<TARGET_FILE:test_solver_inlet_backflow_ratio>
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/unit/legacy/engine/data)

@@ -418,6 +418,8 @@ double node_getOutflow(int nodeIndex, int linkIndex) {
     case STORAGE:
         return storage_getOutflow(nodeIndex, linkIndex);
     default:
+        if (kwmod_isSplitNode(nodeIndex))
+            return kwmod_getOutflow(nodeIndex, linkIndex); // KW/SF extension
         return Node[nodeIndex].inflow + Node[nodeIndex].overflow;
     }
 }

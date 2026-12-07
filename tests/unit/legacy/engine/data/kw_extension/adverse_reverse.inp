@@ -1,0 +1,66 @@
+[TITLE]
+;;C2 drawn backwards, from J3 up to J2 (stock KW: ERROR 115 and 133); with reversal on it is the chain J1-J2-J3 (KW_REVERSE YES)
+
+[OPTIONS]
+KW_REVERSE           YES
+FLOW_UNITS           CFS
+INFILTRATION         HORTON
+FLOW_ROUTING         KINWAVE
+START_DATE           01/01/2026
+START_TIME           00:00:00
+REPORT_START_DATE    01/01/2026
+REPORT_START_TIME    00:00:00
+END_DATE             01/01/2026
+END_TIME             13:00:00
+DRY_DAYS             0
+REPORT_STEP          00:15:00
+WET_STEP             00:15:00
+DRY_STEP             01:00:00
+ROUTING_STEP         0:00:30
+ALLOW_PONDING        NO
+
+[TIMESERIES]
+;;Name  Time   Value
+Qin     0:00   0
+Qin     1:00   4
+Qin     2:00   8
+Qin     3:00   12
+Qin     4:00   16
+Qin     5:00   20
+Qin     6:00   25
+Qin     7:00   30
+Qin     8:00   40
+Qin     9:00   30
+Qin     10:00  15
+Qin     11:00  5
+Qin     12:00  0
+
+[INFLOWS]
+;;Node  Constituent  Time Series  Type  Mfactor  Sfactor
+J1      FLOW         Qin          FLOW  1.0      1.0
+
+[REPORT]
+NODES ALL
+LINKS ALL
+
+[JUNCTIONS]
+;;Name  Elev   MaxDepth  InitDepth  SurDepth  Aponded
+J1      100.0  6.0       0          0         0
+J2      99.0   6.0       0          0         0
+J3      98.0   6.0       0          0         0
+
+[OUTFALLS]
+;;Name  Elev   Type  Gated
+OF1     97.0   FREE  NO
+
+[CONDUITS]
+;;Name  From  To   Length  N      InOff  OutOff  InitQ  MaxQ
+C1      J1    J2   400     0.013  0      0       0      0
+C2      J3    J2   400     0.013  0      0       0      0
+C3      J3    OF1  400     0.013  0      0       0      0
+
+[XSECTIONS]
+;;Link  Shape     Geom1  Geom2  Geom3  Geom4  Barrels
+C1      CIRCULAR  2.0    0      0      0      1
+C2      CIRCULAR  2.0    0      0      0      1
+C3      CIRCULAR  2.0    0      0      0      1

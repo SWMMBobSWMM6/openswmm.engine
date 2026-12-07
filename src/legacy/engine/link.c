@@ -2745,3 +2745,15 @@ double outlet_getFlow(int k, double head) {
     else
         return Outlet[k].qCoeff * pow(h, Outlet[k].qExpon) / UCF(FLOW);
 }
+
+//=============================================================================
+
+/**
+ * @brief KW/SF extension (kwmod.c): reverses an adverse conduit the same way conduit_validate()
+ *        does for dynamic wave.
+ * @param j Link index.
+ */
+void link_reverseConduit(int j) {
+    if (Link[j].type == CONDUIT)
+        conduit_reverse(j, Link[j].subIndex);
+}

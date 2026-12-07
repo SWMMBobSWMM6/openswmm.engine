@@ -1162,6 +1162,12 @@ enum InputOptionType {
     SURCHARGE_METHOD,
     /*! \brief Quality carried by reverse flow at outfalls */
     OUTFALL_BACKFLOW_QUALITY,
+    /*! \brief KW/SF extension: junction outflow split rule (NONE, HEAD, CAPACITY, AREA) */
+    KW_SPLIT,
+    /*! \brief KW/SF extension: iterate directed loops (NO, YES) */
+    KW_LOOPS,
+    /*! \brief KW/SF extension: reverse adverse conduits (NO, YES) */
+    KW_REVERSE,
 };
 
 /*!

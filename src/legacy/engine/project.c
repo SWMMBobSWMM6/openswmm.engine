@@ -830,6 +830,28 @@ int project_readOption(char* s1, char* s2) {
         ZeroOutfallBackflowQual = (m == BACKFLOW_ZERO);
         break;
 
+    // --- KW/SF extension (kwmod.c): KINWAVE and STEADY only; dynamic wave ignores them
+    case KW_SPLIT:
+        m = findmatch(s2, KwSplitWords);
+        if (m < 0)
+            return error_setInpError(ERR_KEYWORD, s2);
+        KwSplitMode = m;
+        break;
+
+    case KW_LOOPS:
+        m = findmatch(s2, NoYesWords);
+        if (m < 0)
+            return error_setInpError(ERR_KEYWORD, s2);
+        KwLoopMode = m;
+        break;
+
+    case KW_REVERSE:
+        m = findmatch(s2, NoYesWords);
+        if (m < 0)
+            return error_setInpError(ERR_KEYWORD, s2);
+        KwReverseMode = m;
+        break;
+
     case TEMPDIR: // Temporary Directory
         sstrncpy(TempDir, s2, MAXFNAME);
         break;
@@ -881,6 +903,11 @@ void initPointers() {
  */
 void setDefaults() {
     int i, j;
+
+    // KW/SF extension modes start from the values set through the API (0 = stock)
+    KwSplitMode = KwApiSplitMode;
+    KwLoopMode = KwApiLoopMode;
+    KwReverseMode = KwApiReverseMode;
 
     // Project title & temp. file path
     for (i = 0; i < MAXTITLE; i++)

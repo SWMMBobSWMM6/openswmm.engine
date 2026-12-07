@@ -3603,3 +3603,35 @@ static int xfilter(int xc, char* module, double elapsedTime, long step) {
 }
 
 #endif
+
+//=============================================================================
+//  KW/SF extension API (kwmod.c)
+//=============================================================================
+
+/**
+ * @see Declaration contract for swmm_setKwOptions().
+ */
+int EXPORT_OPENSWMMCORE_SOLVER_API swmm_setKwOptions(int splitMode, int loopMode) {
+    KwApiSplitMode = (splitMode >= 0 && splitMode <= 3) ? splitMode : 0;
+    KwApiLoopMode = loopMode ? 1 : 0;
+    KwSplitMode = KwApiSplitMode;
+    KwLoopMode = KwApiLoopMode;
+    return 0;
+}
+
+/**
+ * @see Declaration contract for swmm_setKwReverse().
+ */
+int EXPORT_OPENSWMMCORE_SOLVER_API swmm_setKwReverse(int reverseMode) {
+    KwApiReverseMode = reverseMode ? 1 : 0;
+    KwReverseMode = KwApiReverseMode;
+    return 0;
+}
+
+/**
+ * @see Declaration contract for swmm_getKwStats().
+ */
+int EXPORT_OPENSWMMCORE_SOLVER_API swmm_getKwStats(double* v) {
+    kwmod_getStats(v);
+    return 0;
+}

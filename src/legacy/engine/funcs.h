@@ -960,6 +960,35 @@ double landuse_getCoPollutLoad(int p, double washoff[]);
  * \}
  */
 
+//-----------------------------------------------------------------------------
+//   KW/SF bifurcation, loop and adverse-conduit extension (kwmod.c)
+//-----------------------------------------------------------------------------
+extern int KwSplitMode;
+extern int KwLoopMode;
+extern int KwReverseMode;
+extern int KwApiSplitMode;
+extern int KwApiLoopMode;
+extern int KwApiReverseMode;
+extern int KwReversedCount;
+extern int KwRegNodeCount;
+extern char* KwBackEdge;
+extern int KwBackEdgeCount;
+extern int KwSplitNodeCount;
+extern long KwStamp;
+int kwmod_init(void);
+void kwmod_close(void);
+int kwmod_canSplit(int node);
+void kwmod_markSplitNode(int node);
+int kwmod_isSplitNode(int node);
+int kwmod_isRegNode(int node);
+int kwmod_hasRegulatorOutlet(int node);
+void kwmod_reverseAdverse(void);
+int kwmod_isReversed(int link);
+void link_reverseConduit(int j);
+double kwmod_getOutflow(int node, int link);
+void kwmod_noteLoopStep(int sweeps, double residual, int converged);
+void kwmod_getStats(double* v);
+
 /*!
  * \addtogroup FlowQuality_Routing_File_Methods Global Flow/Quality Routing Methods
  * \brief Global flow/quality routing methods

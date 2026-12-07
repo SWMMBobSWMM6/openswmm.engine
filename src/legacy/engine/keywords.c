@@ -77,21 +77,19 @@ char* NormalizerWords[] = {w_PER_AREA, w_PER_CURB, NULL};
 char* NoYesWords[] = {w_NO, w_YES, NULL};
 char* OffOnWords[] = {w_OFF, w_ON, NULL};
 char* OldRouteModelWords[] = {w_NONE, w_NF, w_KW, w_EKW, w_DW, NULL};
-char* OptionWords[] = {w_FLOW_UNITS,       w_INFIL_MODEL,       w_ROUTE_MODEL,
-                       w_START_DATE,       w_START_TIME,        w_END_DATE,
-                       w_END_TIME,         w_REPORT_START_DATE, w_REPORT_START_TIME,
-                       w_SWEEP_START,      w_SWEEP_END,         w_START_DRY_DAYS,
-                       w_WET_STEP,         w_DRY_STEP,          w_ROUTE_STEP,
-                       w_RULE_STEP,        w_REPORT_STEP,       w_ALLOW_PONDING,
-                       w_INERT_DAMPING,    w_SLOPE_WEIGHTING,   w_VARIABLE_STEP,
-                       w_NORMAL_FLOW_LTD,  w_LENGTHENING_STEP,  w_MIN_SURFAREA,
-                       w_COMPATIBILITY,    w_SKIP_STEADY_STATE, w_TEMPDIR,
-                       w_IGNORE_RAINFALL,  w_FORCE_MAIN_EQN,    w_LINK_OFFSETS,
-                       w_MIN_SLOPE,        w_IGNORE_SNOWMELT,   w_IGNORE_GWATER,
-                       w_IGNORE_ROUTING,   w_IGNORE_QUALITY,    w_MAX_TRIALS,
-                       w_HEAD_TOL,         w_SYS_FLOW_TOL,      w_LAT_FLOW_TOL,
-                       w_IGNORE_RDII,      w_MIN_ROUTE_STEP,    w_NUM_THREADS,
-                       w_SURCHARGE_METHOD, w_OUTFALL_BF_QUAL,   NULL};
+char* OptionWords[] = {
+    w_FLOW_UNITS,        w_INFIL_MODEL,       w_ROUTE_MODEL,      w_START_DATE,
+    w_START_TIME,        w_END_DATE,          w_END_TIME,         w_REPORT_START_DATE,
+    w_REPORT_START_TIME, w_SWEEP_START,       w_SWEEP_END,        w_START_DRY_DAYS,
+    w_WET_STEP,          w_DRY_STEP,          w_ROUTE_STEP,       w_RULE_STEP,
+    w_REPORT_STEP,       w_ALLOW_PONDING,     w_INERT_DAMPING,    w_SLOPE_WEIGHTING,
+    w_VARIABLE_STEP,     w_NORMAL_FLOW_LTD,   w_LENGTHENING_STEP, w_MIN_SURFAREA,
+    w_COMPATIBILITY,     w_SKIP_STEADY_STATE, w_TEMPDIR,          w_IGNORE_RAINFALL,
+    w_FORCE_MAIN_EQN,    w_LINK_OFFSETS,      w_MIN_SLOPE,        w_IGNORE_SNOWMELT,
+    w_IGNORE_GWATER,     w_IGNORE_ROUTING,    w_IGNORE_QUALITY,   w_MAX_TRIALS,
+    w_HEAD_TOL,          w_SYS_FLOW_TOL,      w_LAT_FLOW_TOL,     w_IGNORE_RDII,
+    w_MIN_ROUTE_STEP,    w_NUM_THREADS,       w_SURCHARGE_METHOD, w_OUTFALL_BF_QUAL,
+    w_KW_SPLIT,          w_KW_LOOPS,          w_KW_REVERSE,       NULL};
 char* OrificeTypeWords[] = {w_SIDE, w_BOTTOM, NULL};
 char* OutfallTypeWords[] = {w_FREE, w_NORMAL, w_FIXED, w_TIDAL, w_TIMESERIES, NULL};
 char* PatternTypeWords[] = {w_MONTHLY, w_DAILY, w_HOURLY, w_WEEKEND, NULL};
@@ -121,6 +119,7 @@ char* SectWords[] = {
     ws_STREET,    ws_INLET_USAGE, ws_INLET,      NULL};
 char* SnowmeltWords[] = {w_PLOWABLE, w_IMPERV, w_PERV, w_REMOVAL, NULL};
 char* SurchargeWords[] = {w_EXTRAN, w_SLOT, NULL};
+char* KwSplitWords[] = {w_NONE, w_HEAD, w_CAPACITY_KW, w_AREA, NULL};
 char* BackflowQualWords[] = {w_LAST, w_ZERO, NULL};
 char* TempKeyWords[] = {w_TIMESERIES, w_FILE, w_WINDSPEED, w_SNOWMELT, w_ADC, NULL};
 char* TransectKeyWords[] = {w_NC, w_X1, w_GR, NULL};

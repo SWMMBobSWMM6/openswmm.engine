@@ -23,6 +23,13 @@ OpenSWMM is built on the EPA SWMM 5.x foundation and extended by the contributor
   both binding trees (PR #85), and Error 227 for zero channel Manning's *n* in the
   transect reader, in both the legacy and refactored engines (PR #77).
 
+- **Robert Dickinson** -- KW/SF extension of the legacy SWMM 5 engine (`kwmod.c`): under
+  KINWAVE and STEADY routing, junctions with several outlets (allocated by HEAD, CAPACITY
+  or AREA), directed loops iterated each step, weirs, orifices and outlets leaving a
+  junction, and opt-in reversal of adverse conduits, turned on by the `KW_SPLIT`,
+  `KW_LOOPS` and `KW_REVERSE` options or the matching API calls. First published as v1.2
+  of SWMMBobSWMM6/swmm5-kw.
+
 ## Issue Reporters
 
 Community members whose reports drove defects fixed in the 6.0.0-alpha.2 and
